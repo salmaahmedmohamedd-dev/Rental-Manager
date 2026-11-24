@@ -18,6 +18,7 @@ router.post('/tenants', staff, wrap(tenants.createTenant));
 router.get('/tenants', staff, wrap(tenants.searchTenants));
 router.get('/tenants/:id', staff, wrap(tenants.getTenant));
 router.put('/tenants/:id', staff, wrap(tenants.updateTenant));
+router.delete('/tenants/:id', staff, wrap(tenants.deleteTenant));
 
 // Leases (/expiring must be declared before /:id)
 router.post('/leases', staff, wrap(leases.createLease));
@@ -25,8 +26,10 @@ router.get('/leases', staff, wrap(leases.listLeases));
 router.get('/leases/expiring', staff, wrap(leases.expiringLeases));
 router.get('/leases/:id', staff, wrap(leases.getLease));
 router.patch('/leases/:id', staff, wrap(leases.updateLease));
+router.delete('/leases/:id', staff, wrap(leases.deleteLease));
 router.post('/leases/:id/document', staff, upload.single('document'), wrap(leases.uploadDocument));
 router.get('/leases/:id/document', staff, wrap(leases.getDocument));
+router.delete('/leases/:id/document', staff, wrap(leases.deleteDocument));
 
 // Notifications (all roles)
 router.get('/notifications', wrap(notifications.list));

@@ -4,7 +4,7 @@ const access = require('../../shared/accessClient');
 const { accessiblePropertyIds, canAccessProperty } = require('../../shared/auth');
 const { isUuid } = require('../../shared/ids');
 const { enrichLeases } = require('../presenters');
-const { uploadLeaseDocument, getDownloadUrl } = require('../services/documentStorage');
+const { uploadLeaseDocument, getDownloadUrl, deleteLeaseDocument } = require('../services/documentStorage');
 const { notify } = require('../services/notificationService');
 
 const UNIQUE_VIOLATION = '23505';
@@ -139,4 +139,38 @@ exports.getDocument = async (req, res) => {
   } catch (err) {
     res.status(503).json({ message: 'Document storage is unavailable right now.' });
   }
+};
+
+// DELETE /api/leases/:id/document: remove the PDF from S3 and clear it on the lease
+exports.deleteDocument = async (req, res) => {
+  const lease = await loadLease(req, res);
+  if (!lease) return;
+  if (!lease.document_key) return res.status(404).json({ message: 'This lease has no document' });
+  try {
+    await deleteLeaseDocument(lease.document_key);
+  } catch (err) {
+    return res.status(503).json({ message: 'Document storage is unavailable right now. The lease is unchanged; try again later.' });
+  }
+  await leaseRepo.clearDocument(lease.id);
+  res.status(204).end();
+};
+
+// DELETE /api/leases/:id  (only a lease that is not Active)
+exports.deleteLease = async (req, res) => {
+  const lease = await loadLease(req, res);
+  if (!lease) return;
+  if (lease.status === 'Active') return res.status(409).json({ message: 'Lease is Active; terminate it before deleting' });
+  let result;
+  try {
+    result = await leaseRepo.remove(lease.id);
+  } catch (err) {
+    if (err.code === '23503') return res.status(409).json({ message: 'Lease is still referenced and cannot be deleted' });
+    throw err;
+  }
+  if (result.error === 'not_found') return res.status(404).json({ message: 'Lease not found' });
+  if (result.error === 'active') return res.status(409).json({ message: 'Lease is Active; terminate it before deleting' });
+  if (lease.document_key) {
+    try { await deleteLeaseDocument(lease.document_key); } catch (err) { /* the lease is gone; a leftover file is harmless */ }
+  }
+  res.status(204).end();
 };
