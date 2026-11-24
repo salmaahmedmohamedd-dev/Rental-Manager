@@ -26,6 +26,7 @@ router.get('/leases/expiring', staff, wrap(leases.expiringLeases));
 router.get('/leases/:id', staff, wrap(leases.getLease));
 router.patch('/leases/:id', staff, wrap(leases.updateLease));
 router.post('/leases/:id/document', staff, upload.single('document'), wrap(leases.uploadDocument));
+router.get('/leases/:id/document', staff, wrap(leases.getDocument));
 
 // Notifications (all roles)
 router.get('/notifications', wrap(notifications.list));
