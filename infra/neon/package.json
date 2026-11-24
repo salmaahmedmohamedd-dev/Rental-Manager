@@ -1,0 +1,15 @@
+{
+  "name": "neon-secrets-test-lambda",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Stage 3 infra experiment: reads DATABASE_URL from Secrets Manager and runs SELECT 1 against Neon. Not part of the app; the app keeps using MongoDB.",
+  "main": "index.js",
+  "dependencies": {
+    "@aws-sdk/client-secrets-manager": "3.1175.0",
+    "@neondatabase/serverless": "1.2.1",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "dotenv": "18.0.10"
+  }
+}
