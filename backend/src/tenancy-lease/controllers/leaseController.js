@@ -4,7 +4,7 @@ const access = require('../../shared/accessClient');
 const { accessiblePropertyIds, canAccessProperty } = require('../../shared/auth');
 const { isUuid } = require('../../shared/ids');
 const { enrichLeases } = require('../presenters');
-const { uploadLeaseDocument } = require('../services/cloudinaryService');
+const { uploadLeaseDocument, getDownloadUrl } = require('../services/documentStorage');
 const { notify } = require('../services/notificationService');
 
 const UNIQUE_VIOLATION = '23505';
@@ -118,12 +118,25 @@ exports.uploadDocument = async (req, res) => {
   const lease = await loadLease(req, res);
   if (!lease) return;
   if (!req.file) return res.status(400).json({ message: 'A document file is required' });
+  if (req.file.mimetype !== 'application/pdf') return res.status(400).json({ message: 'Only PDF files are allowed' });
   try {
-    const result = await uploadLeaseDocument(req.file.buffer, lease.id);
-    const updated = await leaseRepo.setDocument(lease.id, { url: result.secure_url, key: result.public_id });
+    const result = await uploadLeaseDocument(req.file.buffer, lease.id, req.file.mimetype);
+    const updated = await leaseRepo.setDocument(lease.id, { url: result.url, key: result.key });
     res.json((await enrichLeases([updated]))[0]);
   } catch (err) {
     // The rest of the system keeps working if the document store is down (per proposal section 5)
     res.status(503).json({ message: 'Document storage is unavailable right now. The lease is unchanged; try again later.' });
+  }
+};
+
+// GET /api/leases/:id/document: a temporary link to download the lease PDF
+exports.getDocument = async (req, res) => {
+  const lease = await loadLease(req, res);
+  if (!lease) return;
+  if (!lease.document_key) return res.status(404).json({ message: 'This lease has no document' });
+  try {
+    res.json({ url: await getDownloadUrl(lease.document_key), expiresInSeconds: 300 });
+  } catch (err) {
+    res.status(503).json({ message: 'Document storage is unavailable right now.' });
   }
 };
