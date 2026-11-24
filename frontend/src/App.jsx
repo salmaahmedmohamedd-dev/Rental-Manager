@@ -1,0 +1,45 @@
+// Shell for local development. In the full app, Miriam's login page sets localStorage 'token'
+// (JWT) and 'role'; the tenancy-lease routes below plug into the shared router/sidebar.
+import { useEffect, useState } from 'react';
+import { Routes, Route, Navigate } from 'react-router-dom';
+import { tenancyLeaseRoutes, TenancyLeaseNav } from './tenancy-lease';
+
+function ThemeToggle() {
+  const [theme, setTheme] = useState(document.documentElement.getAttribute('data-theme') || 'light');
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try { localStorage.setItem('theme', theme); } catch { /* storage unavailable */ }
+  }, [theme]);
+  return (
+    <div className="theme" role="group" aria-label="Colour theme">
+      <button className={theme === 'light' ? 'on' : ''} onClick={() => setTheme('light')}>☀️ Light</button>
+      <button className={theme === 'dark' ? 'on' : ''} onClick={() => setTheme('dark')}>🌙 Dark</button>
+    </div>
+  );
+}
+
+const LogoMark = () => (
+  <svg viewBox="0 0 44 36" aria-hidden="true">
+    <path d="M2 34V22l8-6 8 6v12z" fill="#4a78a5" stroke="#3b2a22" strokeWidth="2.5" strokeLinejoin="round" />
+    <path d="M16 34V14l9-7 9 7v20z" fill="#e8a23c" stroke="#3b2a22" strokeWidth="2.5" strokeLinejoin="round" />
+    <path d="M30 34V20l6-5 6 5v14z" fill="#fbeed3" stroke="#3b2a22" strokeWidth="2.5" strokeLinejoin="round" />
+  </svg>
+);
+
+export default function App() {
+  return (
+    <div className="shell">
+      <aside className="sidebar">
+        <div className="logo"><LogoMark /><span>Rental<br />Manager</span></div>
+        <TenancyLeaseNav />
+        <div className="sidefoot"><ThemeToggle /></div>
+      </aside>
+      <main className="main">
+        <Routes>
+          <Route path="/" element={<Navigate to="/tenants" replace />} />
+          {tenancyLeaseRoutes}
+        </Routes>
+      </main>
+    </div>
+  );
+}
