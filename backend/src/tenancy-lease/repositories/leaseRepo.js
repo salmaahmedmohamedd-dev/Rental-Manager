@@ -75,3 +75,18 @@ exports.setDocument = async (id, { url, key }) =>
   (await db.query(
     `update tenancy.leases set document_url = $2, document_key = $3, document_uploaded_at = now(), updated_at = now()
      where id = $1 returning *`, [id, url, key])).rows[0];
+
+/** Delete a lease that is not Active, together with its history rows, in one transaction. */
+exports.remove = (id) => db.tx(async (c) => {
+  const cur = (await c.query('select * from tenancy.leases where id = $1 for update', [id])).rows[0];
+  if (!cur) return { error: 'not_found' };
+  if (cur.status === 'Active') return { error: 'active' };
+  await c.query('delete from tenancy.lease_history where lease_id = $1', [id]);
+  await c.query('delete from tenancy.leases where id = $1', [id]);
+  return { lease: cur };
+});
+
+exports.clearDocument = async (id) =>
+  (await db.query(
+    `update tenancy.leases set document_url = null, document_key = null, document_uploaded_at = null, updated_at = now()
+     where id = $1 returning *`, [id])).rows[0];
