@@ -94,3 +94,18 @@ exports.updateTenant = async (req, res) => {
     throw err;
   }
 };
+
+// DELETE /api/tenants/:id  (only a tenant with no leases can be deleted)
+exports.deleteTenant = async (req, res) => {
+  const tenant = await loadVisibleTenant(req, res);
+  if (!tenant) return;
+  const leases = await leaseRepo.byTenant(tenant.id);
+  if (leases.length) return res.status(409).json({ message: 'Tenant has leases and cannot be deleted' });
+  try {
+    await tenantRepo.remove(tenant.id);
+  } catch (err) {
+    if (err.code === '23503') return res.status(409).json({ message: 'Tenant is still referenced and cannot be deleted' });
+    throw err;
+  }
+  res.status(204).end();
+};

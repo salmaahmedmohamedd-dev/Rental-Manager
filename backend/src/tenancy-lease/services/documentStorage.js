@@ -1,5 +1,5 @@
 // Lease PDFs live in S3, encrypted with a KMS key.
-const { S3Client, PutObjectCommand, GetObjectCommand } = require('@aws-sdk/client-s3');
+const { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } = require('@aws-sdk/client-s3');
 const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 
 function client(endpoint) {
@@ -35,4 +35,8 @@ async function getDownloadUrl(key) {
   return getSignedUrl(c, new GetObjectCommand({ Bucket: bucket(), Key: key }), { expiresIn: 300 });
 }
 
-module.exports = { uploadLeaseDocument, getDownloadUrl };
+module.exports = { uploadLeaseDocument, getDownloadUrl, deleteLeaseDocument };
+
+async function deleteLeaseDocument(key) {
+  await client().send(new DeleteObjectCommand({ Bucket: bucket(), Key: key }));
+}
