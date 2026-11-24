@@ -64,3 +64,5 @@ exports.search = async ({ userId, propertyIds, search, property, unitIds, leaseS
   const r = await db.query(`select t.* from tenancy.tenants t where ${where.join(' and ')} order by t.full_name`, vals);
   return r.rows;
 };
+
+exports.remove = async (id) => (await db.query('delete from tenancy.tenants where id = $1', [id])).rowCount > 0;
