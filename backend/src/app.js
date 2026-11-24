@@ -21,6 +21,10 @@ const requireInternalSecret = (req, res, next) => {
 };
 app.post('/internal/jobs/daily-reminders', requireInternalSecret, (_req, res, next) =>
   runDailyReminders().then((created) => res.json({ ok: true, created })).catch(next));
+
+// Miriam - Access & Property internal API (called by the other services with x-internal-secret).
+app.use('/internal', require('./access-property/internal/routes'));
+
 app.use('/api', (_req, res) => res.status(404).json({ message: 'Route not found' }));
 // eslint-disable-next-line no-unused-vars
 app.use((err, _req, res, _next) => {
