@@ -12,6 +12,7 @@ app.use('/internal', require('./access-property/internal/routes'));
 
 // Public API (goes through API Gateway with the user's JWT).
 app.use('/api/auth', require('./access-property/auth/routes'));
+app.use('/api', require('./access-property/publicRoutes'));
 app.use('/api', (_req, res) => res.status(404).json({ message: 'Route not found' }));
 
 app.use(errorHandler);
