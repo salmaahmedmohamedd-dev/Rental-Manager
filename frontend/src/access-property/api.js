@@ -34,3 +34,31 @@ export function clearSession() {
 export function currentUser() {
   try { return localStorage.getItem('token') ? JSON.parse(localStorage.getItem('user') || 'null') : null; } catch { return null; }
 }
+
+// Properties & units (Access & Property service).
+export const propertyApi = {
+  list: () => request('/properties'),
+  get: (id) => request(`/properties/${id}`),
+  create: (body) => request('/properties', { method: 'POST', body }),
+  update: (id, body) => request(`/properties/${id}`, { method: 'PUT', body }),
+  archive: (id) => request(`/properties/${id}`, { method: 'DELETE' }),
+  units: (id) => request(`/properties/${id}/units`),
+  addUnit: (id, body) => request(`/properties/${id}/units`, { method: 'POST', body }),
+};
+export const unitApi = {
+  update: (id, body) => request(`/units/${id}`, { method: 'PUT', body }),
+  setStatus: (id, status) => request(`/units/${id}/status`, { method: 'PATCH', body: { status } }),
+};
+export const isLandlord = () => localStorage.getItem('role') === 'landlord';
+
+// Feature 3: managers + automatic assignment
+export const managerApi = {
+  list: () => request('/managers'),
+  create: (body) => request('/managers', { method: 'POST', body }),
+  update: (id, body) => request(`/managers/${id}`, { method: 'PATCH', body }),
+  assign: (propertyId, managerId) => request(`/properties/${propertyId}/manager`, { method: 'POST', body: managerId ? { managerId } : {} }),
+};
+// Feature 2: long-vacant units
+export const vacancyApi = { list: () => request('/vacancies') };
+// Feature 1: rent suggestion
+export const rentApi = { suggest: (unitId) => request(`/units/${unitId}/rent-suggestion`) };

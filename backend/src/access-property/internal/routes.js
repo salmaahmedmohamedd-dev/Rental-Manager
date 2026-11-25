@@ -120,4 +120,11 @@ router.get('/users/:id/email', wrap(async (req, res) => {
   res.json({ email: r.rows[0].email });
 }));
 
+// ---------------------------------------------------------------- jobs
+// Daily vacancy check (feature 2). Triggered by EventBridge Scheduler / Step Functions with x-internal-secret.
+// Safe to run more than once a day: each unit is alerted once per vacancy period.
+router.post('/jobs/vacancy-check', wrap(async (_req, res) => {
+  res.json({ ok: true, ...(await require('../vacancy/engine').runVacancyCheck()) });
+}));
+
 module.exports = router;

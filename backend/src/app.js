@@ -11,6 +11,7 @@ app.use(express.json());
 // Miriam - Access & Property: login/register. Must come BEFORE the tenancy router,
 // because that router asks for a token on every /api request.
 app.use('/api/auth', require('./access-property/auth/routes'));
+app.use('/api', require('./access-property/publicRoutes')); // properties, units, managers, vacancies, rent suggestions
 app.use('/api', tenancyLeaseRoutes);
 
 app.get('/health', (_req, res) => res.json({ ok: true }));
