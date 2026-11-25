@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { tenancyLeaseRoutes, TenancyLeaseNav } from './tenancy-lease';
+import AuthPage, { UserBox } from './access-property/AuthPage.jsx';
+import { authApi, clearSession, currentUser } from './access-property/api.js';
 
 function ThemeToggle() {
   const [theme, setTheme] = useState(document.documentElement.getAttribute('data-theme') || 'light');
@@ -27,12 +29,21 @@ const LogoMark = () => (
 );
 
 export default function App() {
+  // Miriam - Access & Property: show the login page until the user has a valid token.
+  const [user, setUser] = useState(currentUser);
+  useEffect(() => {
+    if (!user) return;
+    authApi.me().then((d) => setUser(d.user)).catch(() => { clearSession(); setUser(null); });
+  }, []);
+  if (!user) return <AuthPage onLoggedIn={setUser} />;
+  const logout = () => { clearSession(); setUser(null); };
+
   return (
     <div className="shell">
       <aside className="sidebar">
         <div className="logo"><LogoMark /><span>Rental<br />Manager</span></div>
         <TenancyLeaseNav />
-        <div className="sidefoot"><ThemeToggle /></div>
+        <div className="sidefoot"><UserBox user={user} onLogout={logout} /><ThemeToggle /></div>
       </aside>
       <main className="main">
         <Routes>
