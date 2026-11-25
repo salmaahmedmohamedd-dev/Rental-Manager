@@ -8,6 +8,9 @@ app.use(cors({ origin: process.env.CLIENT_ORIGIN || '*' }));
 app.use(express.json());
 
 // Salma - Tenancy & Lease service. (Miriam / Mazen mount their routers here too.)
+// Miriam - Access & Property: login/register. Must come BEFORE the tenancy router,
+// because that router asks for a token on every /api request.
+app.use('/api/auth', require('./access-property/auth/routes'));
 app.use('/api', tenancyLeaseRoutes);
 
 app.get('/health', (_req, res) => res.json({ ok: true }));
