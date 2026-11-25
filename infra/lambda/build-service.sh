@@ -17,6 +17,7 @@ cp package.json package-lock.json "$BUILD_DIR/"
 mkdir -p "$BUILD_DIR/src"
 cp -r src/db src/config src/shared "$BUILD_DIR/src/"
 cp -r "src/$FOLDER" "$BUILD_DIR/src/"
+if [ "$SERVICE" = tenancy ]; then cp -r src/workers "$BUILD_DIR/src/"; fi
 cp "src/${SERVICE}App.js" "src/${SERVICE}Lambda.js" "$BUILD_DIR/src/"
 (cd "$BUILD_DIR" && npm ci --omit=dev --silent)
 
