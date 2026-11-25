@@ -1,0 +1,8 @@
+.auth-wrap{min-height:100vh;display:grid;place-items:center;padding:16px}
+.auth-card{width:100%;max-width:400px;display:flex;flex-direction:column;gap:14px}
+.auth-sub{margin:-6px 0 0;font-weight:600}
+.auth-tabs{margin-bottom:0;align-self:flex-start}
+.auth-submit{justify-content:center;margin-top:4px}
+.userbox{display:flex;flex-direction:column;gap:4px;padding:12px;border-radius:14px;background:#00000026;border:2px solid #0000002e}
+.userbox small{opacity:.85;font-size:12px;word-break:break-all}
+.userbox button{margin-top:8px;justify-content:center}

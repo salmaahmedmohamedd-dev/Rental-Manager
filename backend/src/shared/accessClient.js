@@ -1,4 +1,6 @@
-if (process.env.ACCESS_SERVICE_URL) { module.exports = require('./accessClient.http'); return; } // Access service over HTTP when its address is set
+if (process.env.ACCESS_SERVICE_URL) {
+  module.exports = require('./accessClient.http'); // Access service over HTTP when its address is set
+} else {
 // BOUNDARY to the access/property service (owner: Miriam).
 // The Tenancy service never reads her tables anywhere else: every question it needs answered
 // ("does this unit exist?", "which properties may this user see?") goes through this file.
@@ -81,3 +83,5 @@ module.exports = {
   claimUnit, releaseUnit, accessiblePropertyIds, canAccessProperty,
   getPropertyRecipients, getUserEmail,
 };
+
+}
