@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { tenancyLeaseRoutes, TenancyLeaseNav } from './tenancy-lease';
 import AuthPage, { UserBox } from './access-property/AuthPage.jsx';
+import { accessPropertyRoutes, AccessPropertyNav } from './access-property';
 import { authApi, clearSession, currentUser } from './access-property/api.js';
 
 function ThemeToggle() {
@@ -42,12 +43,14 @@ export default function App() {
     <div className="shell">
       <aside className="sidebar">
         <div className="logo"><LogoMark /><span>Rental<br />Manager</span></div>
+        <AccessPropertyNav />
         <TenancyLeaseNav />
         <div className="sidefoot"><UserBox user={user} onLogout={logout} /><ThemeToggle /></div>
       </aside>
       <main className="main">
         <Routes>
-          <Route path="/" element={<Navigate to="/tenants" replace />} />
+          <Route path="/" element={<Navigate to="/properties" replace />} />
+          {accessPropertyRoutes}
           {tenancyLeaseRoutes}
         </Routes>
       </main>
