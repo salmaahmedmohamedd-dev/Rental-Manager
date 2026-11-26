@@ -74,7 +74,7 @@ Then put this role's connection string (not the owner's) in the Secrets Manager 
 - `accessClient` still uses SQL on the `access` stub. It becomes HTTP calls when Miriam's service exists (unit lookup, claim and release unit, property access, user email).
 - **Contract to agree with Mazen:** `GET /internal/rent-charges?status=Overdue` returning `[{ id, month, leaseId }]`, header `x-internal-secret`. Until then overdue reminders are skipped.
 - **Ids are UUIDs.** Miriam's and Mazen's tables must use UUIDs too.
-- Lease documents still go to Cloudinary (planned: S3 presigned upload). `document_key` is ready for the S3 key.
+- Lease documents are stored in S3, encrypted with KMS. `document_key` holds the S3 key.
 - `node-cron` still starts in `server.js` for local runs. In Lambda the Step Functions loop calls `POST /internal/jobs/daily-reminders`.
 - Emails are now awaited inside `notify()`, because a Lambda can freeze before an un-awaited send finishes.
 
