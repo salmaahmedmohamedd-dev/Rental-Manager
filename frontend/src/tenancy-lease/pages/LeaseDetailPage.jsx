@@ -38,6 +38,12 @@ export default function LeaseDetailPage() {
     try { await leasesApi.uploadDocument(id, file); setOk('Document uploaded.'); load(); } catch (err) { setError(err.message); }
   }
 
+  async function viewDocument(e) {
+    e.preventDefault(); setError('');
+    const win = window.open('', '_blank');
+    try { const { url } = await leasesApi.documentUrl(id); win.location.href = url; } catch (err) { win.close(); setError(err.message); }
+  }
+
   if (error && !lease) return <ErrorBox error={error} />;
   if (!lease) return <p>Loading…</p>;
   const active = lease.status === 'Active';
@@ -55,7 +61,7 @@ export default function LeaseDetailPage() {
         <div><small>Monthly rent</small><b>{lease.monthlyRent?.toLocaleString()}</b></div>
         <div><small>Payment day</small><b>Day {lease.dueDay} of month</b></div>
         <div><small>Security deposit</small><b>{lease.deposit?.toLocaleString()}</b></div>
-        <div><small>Signed document</small><b>{lease.document?.url ? <a href={lease.document.url} target="_blank" rel="noreferrer">📎 View PDF</a> : <span className="muted">Not uploaded</span>}</b></div>
+        <div><small>Signed document</small><b>{lease.document?.url ? <a href="#" onClick={viewDocument}>📎 View PDF</a> : <span className="muted">Not uploaded</span>}</b></div>
       </div>
       {active && (
         <div className="card">
