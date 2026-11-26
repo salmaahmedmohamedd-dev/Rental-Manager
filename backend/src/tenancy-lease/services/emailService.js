@@ -15,6 +15,7 @@ const awsOpts = () => ({
 let cache = null; // only successful lookups are cached
 async function config() {
   if (cache) return cache;
+  if (process.env.NODE_ENV === 'test') return null; // tests never call AWS or Brevo
   try {
     const [secret, param] = await Promise.all([
       new SecretsManagerClient(awsOpts()).send(new GetSecretValueCommand({ SecretId: KEY_SECRET })),

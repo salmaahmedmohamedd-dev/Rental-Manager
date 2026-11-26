@@ -6,6 +6,7 @@ const rentClient = require('./rentClient');
 const { presentNotification } = require('../presenters');
 const { sendEmail } = require('./emailService');
 const reminderPublisher = require('./reminderPublisher');
+const reminderLogRepo = require('../repositories/reminderLogRepo');
 
 const unique = (ids) => [...new Set(ids.filter(Boolean).map(String))];
 
@@ -59,15 +60,23 @@ async function runDailyReminders(now = new Date()) {
 
   const send = async (lease, type, text, key) => {
     if (reminderPublisher.enabled()) {
-      // SNS -> SQS -> workers create the notifications (and later the emails)
-      await reminderPublisher.publishReminder({
-        leaseId: lease.id,
-        propertyId: lease.property_id,
-        tenantUserId: (tenants.get(lease.tenant_id) || {}).user_id,
-        type,
-        message: text,
-        dedupeKey: `${key}:${today}`,
-      });
+      // One publish per reminder per day: the first run claims the slot, later runs skip it.
+      const slot = { leaseId: lease.id, kind: key, channel: 'sns', sentFor: today };
+      if (!(await reminderLogRepo.claim(slot))) return;
+      try {
+        // SNS -> SQS -> workers create the notifications and send the emails
+        await reminderPublisher.publishReminder({
+          leaseId: lease.id,
+          propertyId: lease.property_id,
+          tenantUserId: (tenants.get(lease.tenant_id) || {}).user_id,
+          type,
+          message: text,
+          dedupeKey: `${key}:${today}`,
+        });
+      } catch (err) {
+        await reminderLogRepo.release(slot);
+        throw err;
+      }
       created += 1;
       return;
     }
