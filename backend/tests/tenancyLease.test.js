@@ -260,6 +260,34 @@ describe('Notifications', () => {
     // other property's manager gets nothing
     expect((await request(app).get('/api/notifications').set(auth(OM))).body.items).toHaveLength(0);
   });
+  test('with a topic configured, each reminder is published once per day and a failed publish is retried', async () => {
+    const publisher = require('../src/tenancy-lease/services/reminderPublisher');
+    const enabledSpy = jest.spyOn(publisher, 'enabled').mockReturnValue(true);
+    const publishSpy = jest.spyOn(publisher, 'publishReminder').mockResolvedValue();
+    try {
+      await db.query('delete from tenancy.reminder_log');
+      const first = await runDailyReminders();
+      expect(first).toBeGreaterThan(0);
+      expect(publishSpy).toHaveBeenCalledTimes(first);
+      expect(publishSpy.mock.calls[0][0]).toEqual(expect.objectContaining({
+        type: expect.any(String),
+        dedupeKey: expect.stringMatching(/:\d{4}-\d{2}-\d{2}$/),
+      }));
+      // same day, second run: nothing new is published
+      expect(await runDailyReminders()).toBe(0);
+      expect(publishSpy).toHaveBeenCalledTimes(first);
+
+      // a failed publish gives its slot back, so the next run tries again
+      await db.query('delete from tenancy.reminder_log');
+      publishSpy.mockClear();
+      publishSpy.mockRejectedValueOnce(new Error('sns down'));
+      await runDailyReminders().catch(() => {});
+      expect(await runDailyReminders()).toBeGreaterThan(0);
+    } finally {
+      enabledSpy.mockRestore();
+      publishSpy.mockRestore();
+    }
+  });
   test('overdue rent reported by the rent service becomes a notification; a down rent service changes nothing', async () => {
     const leaseId = await activeLeaseId(unit.id);
     process.env.RENT_SERVICE_URL = 'http://rent.test';
