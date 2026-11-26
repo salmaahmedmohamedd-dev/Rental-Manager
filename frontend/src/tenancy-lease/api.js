@@ -28,6 +28,7 @@ export const leasesApi = {
   create: (body) => request('/leases', { method: 'POST', body }),
   renew: (id, body) => request(`/leases/${id}`, { method: 'PATCH', body: { action: 'renew', ...body } }),
   terminate: (id, reason) => request(`/leases/${id}`, { method: 'PATCH', body: { action: 'terminate', reason } }),
+  documentUrl: (id) => request(`/leases/${id}/document`),
   uploadDocument: (id, file) => { const f = new FormData(); f.append('document', file); return request(`/leases/${id}/document`, { method: 'POST', form: f }); },
 };
 export const notificationsApi = {
