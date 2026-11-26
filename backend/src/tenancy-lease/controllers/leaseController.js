@@ -113,7 +113,7 @@ exports.updateLease = async (req, res) => {
   res.json((await enrichLeases([result.lease]))[0]);
 };
 
-// POST /api/leases/:id/document  (multipart "document") -> Cloudinary (moves to S3 in a later step)
+// POST /api/leases/:id/document  (multipart "document") -> S3, encrypted with KMS
 exports.uploadDocument = async (req, res) => {
   const lease = await loadLease(req, res);
   if (!lease) return;
