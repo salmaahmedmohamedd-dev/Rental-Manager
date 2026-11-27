@@ -168,6 +168,20 @@ describe('unit status engine + vacancy alerts', () => {
     expect(second.body.newAlerts).toBe(0);
   });
 
+  test('each new alert also notifies the landlord and managers through the team SNS topic', async () => {
+    await db.query("update access.units set status = 'Occupied', vacant_since = null where id = $1", [units[0].id]);
+    await db.query("update access.units set status = 'Vacant' where id = $1", [units[0].id]);
+    await ageUnit(units[0].id, 60);
+    jest.spyOn(events, 'publish').mockResolvedValue({ sent: 1, skipped: false });
+    const notify = jest.spyOn(events, 'notifyUsers').mockResolvedValue({ sent: true });
+    const res = await job();
+    expect(res.body).toMatchObject({ newAlerts: 1, notified: 1 });
+    expect(notify).toHaveBeenCalledWith({
+      type: 'general', propertyId: prop.id, dedupeKey: expect.stringMatching(new RegExp(`^vacant:${units[0].id}:`)),
+      message: 'Unit A at Omar Plaza has been vacant for 60 days. Consider checking its rent suggestion.',
+    });
+  });
+
   test('if the event cannot be published, nothing is recorded and the next run retries', async () => {
     await ageUnit(units[2].id, 40);
     jest.spyOn(events, 'publish').mockRejectedValueOnce(new Error('EventBridge down'));
@@ -211,6 +225,31 @@ describe('smart rent recommendation', () => {
     ];
     const s = suggest(target, comps);
     expect(s).toMatchObject({ basis: 'similar', confidence: 'high', comparables: 3, comparedBy: 'price per m²', min: 8000, max: 8000, suggested: 8000, position: 'below', differencePercent: 33 });
+  });
+
+  test('vacancy history: long-vacant comparables count less, a long-vacant unit gets a lower suggestion', () => {
+    const now = Date.parse('2026-11-27T12:00:00Z');
+    const ago = (d) => new Date(now - d * 86400000).toISOString();
+    const target = { id: 't', rooms: 2, size_sqm: null, monthly_rent: 6000, area: 'Maadi', status: 'Occupied' };
+    const c = (id, rent, status, days) => ({ id, rooms: 2, monthly_rent: rent, status, vacant_since: days == null ? null : ago(days), area: 'Maadi' });
+    const comps = [c('a', 5000, 'Occupied'), c('b', 6000, 'Occupied'), c('x', 9000, 'Vacant', 90), c('y', 9500, 'Vacant', 120)];
+    const s = suggest(target, comps, { thresholdDays: 30, now });
+    // weights 2,2,0.5,0.5: the two expensive flats nobody rents barely move the range
+    expect(s).toMatchObject({ min: 5000, max: 6000, suggested: 6000 });
+    expect(s.vacancy).toMatchObject({ longVacantComparables: 2, unitDaysVacant: 0 });
+    expect(s.vacancy.note).toMatch(/2 comparable unit\(s\) have been vacant/);
+
+    const fresh = comps.map((x) => ({ ...x, vacant_since: x.vacant_since && ago(5) }));   // same rents, recently listed
+    expect(suggest(target, fresh, { thresholdDays: 30, now }).max).toBeGreaterThan(6000);
+
+    const stuck = { ...target, status: 'Vacant', vacant_since: ago(75) };
+    const even = [5000, 6000, 7000, 8000, 9000].map((rent, i) => c(`e${i}`, rent, 'Occupied'));
+    const normal = suggest({ ...target }, even, { thresholdDays: 30, now });
+    const lowered = suggest(stuck, even, { thresholdDays: 30, now });
+    expect(lowered.suggested).toBeLessThan(normal.suggested);
+    expect(lowered.suggested).toBeGreaterThanOrEqual(lowered.min);
+    expect(lowered.vacancy).toMatchObject({ unitDaysVacant: 75 });
+    expect(lowered.vacancy.note).toMatch(/vacant for 75 days/);
   });
 
   test('widens to nearby (by distance) and then to the whole market when needed', () => {
