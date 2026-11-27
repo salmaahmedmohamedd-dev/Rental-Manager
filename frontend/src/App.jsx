@@ -1,7 +1,7 @@
 // Shell for local development. In the full app, Miriam's login page sets localStorage 'token'
 // (JWT) and 'role'; the tenancy-lease routes below plug into the shared router/sidebar.
 import { useEffect, useState } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { tenancyLeaseRoutes, TenancyLeaseNav } from './tenancy-lease';
 import AuthPage, { UserBox } from './access-property/AuthPage.jsx';
 import { accessPropertyRoutes, AccessPropertyNav, TenantNav } from './access-property';
@@ -19,6 +19,15 @@ function ThemeToggle() {
       <button className={theme === 'dark' ? 'on' : ''} onClick={() => setTheme('dark')}>🌙 Dark</button>
     </div>
   );
+}
+
+// "← Back" at the top of every page; hidden when there is no previous page in this tab.
+function BackButton() {
+  const navigate = useNavigate();
+  useLocation(); // re-render on every page change
+  const canGoBack = (window.history.state?.idx ?? 0) > 0;
+  if (!canGoBack) return null;
+  return <button type="button" className="secondary backbtn" onClick={() => navigate(-1)}>← Back</button>;
 }
 
 const LogoMark = () => (
@@ -49,6 +58,7 @@ export default function App() {
         <div className="sidefoot"><UserBox user={user} onLogout={logout} /><ThemeToggle /></div>
       </aside>
       <main className="main">
+        <BackButton />
         <Routes>
           <Route path="/" element={<Navigate to={tenant ? '/notifications' : '/properties'} replace />} />
           {!tenant && accessPropertyRoutes}

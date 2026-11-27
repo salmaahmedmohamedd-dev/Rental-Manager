@@ -6,3 +6,4 @@
 .userbox{display:flex;flex-direction:column;gap:4px;padding:12px;border-radius:14px;background:#00000026;border:2px solid #0000002e}
 .userbox small{opacity:.85;font-size:12px;word-break:break-all}
 .userbox button{margin-top:8px;justify-content:center}
+.backbtn{margin-bottom:16px;padding:7px 14px;font-size:12.5px}
