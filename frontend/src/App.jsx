@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { tenancyLeaseRoutes, TenancyLeaseNav } from './tenancy-lease';
 import AuthPage, { UserBox } from './access-property/AuthPage.jsx';
-import { accessPropertyRoutes, AccessPropertyNav } from './access-property';
+import { accessPropertyRoutes, AccessPropertyNav, TenantNav } from './access-property';
 import { authApi, clearSession, currentUser } from './access-property/api.js';
 
 function ThemeToggle() {
@@ -38,20 +38,22 @@ export default function App() {
   }, []);
   if (!user) return <AuthPage onLoggedIn={setUser} />;
   const logout = () => { clearSession(); setUser(null); };
+  // Tenants only see their notifications; landlords and managers see the full app.
+  const tenant = user.role === 'tenant';
 
   return (
     <div className="shell">
       <aside className="sidebar">
         <div className="logo"><LogoMark /><span>Rental<br />Manager</span></div>
-        <AccessPropertyNav />
-        <TenancyLeaseNav />
+        {tenant ? <TenantNav /> : <><AccessPropertyNav /><TenancyLeaseNav /></>}
         <div className="sidefoot"><UserBox user={user} onLogout={logout} /><ThemeToggle /></div>
       </aside>
       <main className="main">
         <Routes>
-          <Route path="/" element={<Navigate to="/properties" replace />} />
-          {accessPropertyRoutes}
+          <Route path="/" element={<Navigate to={tenant ? '/notifications' : '/properties'} replace />} />
+          {!tenant && accessPropertyRoutes}
           {tenancyLeaseRoutes}
+          {tenant && <Route path="*" element={<Navigate to="/notifications" replace />} />}
         </Routes>
       </main>
     </div>
