@@ -33,6 +33,14 @@ beforeAll(async () => {
 });
 afterAll(async () => { await db.close(); if (testDb) await dropTestDatabase(testDb); });
 
+test('accepts either team secret (services: INTERNAL_SECRET, scheduled jobs: INTERNAL_JOBS_SECRET)', async () => {
+  process.env.INTERNAL_JOBS_SECRET = 'a-different-jobs-secret';
+  const viaJobs = await request(accessApp).get(`/internal/units/${id.u101}`).set('x-internal-secret', 'a-different-jobs-secret');
+  const viaService = await request(accessApp).get(`/internal/units/${id.u101}`).set('x-internal-secret', SECRET);
+  expect([viaJobs.status, viaService.status]).toEqual([200, 200]);
+  delete process.env.INTERNAL_JOBS_SECRET;
+});
+
 test('every route needs the shared secret', async () => {
   expect((await request(accessApp).get(`/internal/units/${id.u101}`)).status).toBe(401);
   expect((await request(accessApp).get(`/internal/units/${id.u101}`).set('x-internal-secret', 'wrong')).status).toBe(401);
