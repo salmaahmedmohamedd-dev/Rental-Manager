@@ -34,9 +34,6 @@ app.get(['/api/health', '/api/rm/health'], async (req, res, next) => {
   }
 });
 
-if (process.env.ENABLE_AUTH_STUB === 'true') {
-  app.use('/api/auth', require('./routes/authStub'));
-}
 app.use('/internal', require('./routes/internal'));
 app.use('/api/rm', require('./routes/scope'));
 app.use('/api/rent-charges', require('./routes/rentCharges'));

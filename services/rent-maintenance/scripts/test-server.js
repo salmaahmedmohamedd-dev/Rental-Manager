@@ -12,7 +12,6 @@ for (const name of ['DATABASE_URL', 'APP_SECRET_ID', 'SSM_PREFIX', 'REDIS_URL', 
 Object.assign(process.env, {
   NODE_ENV: 'development',
   JWT_SECRET: crypto.randomBytes(32).toString('hex'),
-  ENABLE_AUTH_STUB: 'true',
   INTERNAL_JOBS_SECRET: 'test-internal-secret',
   LOCAL_DB_DIR: path.join(scratch, 'db'),
   UPLOADS_DIR: path.join(scratch, 'uploads'),
@@ -20,10 +19,11 @@ Object.assign(process.env, {
 });
 
 const { initLocalDb } = require('../lib/db');
+const { withTestLogin } = require('./test-login');
 
 initLocalDb({ dataDir: process.env.LOCAL_DB_DIR, seedFile: path.join(__dirname, '..', 'tests', 'fixtures', 'test-data.sql') })
   .then(() => {
-    require('../app').listen(port, () => {
+    withTestLogin(require('../app')).listen(port, () => {
       console.log(`Test API with throwaway test data on http://localhost:${port} (Ctrl+C to stop; nothing is kept)`);
     });
   })

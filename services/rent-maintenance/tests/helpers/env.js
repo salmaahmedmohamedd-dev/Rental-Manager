@@ -1,5 +1,4 @@
 process.env.JWT_SECRET = 'test-secret';
-process.env.ENABLE_AUTH_STUB = 'true';
 process.env.HOLIDAYS_API = 'off';
 process.env.NODE_ENV = 'test';
 process.env.PUBLIC_API_URL = 'http://localhost:3000';
