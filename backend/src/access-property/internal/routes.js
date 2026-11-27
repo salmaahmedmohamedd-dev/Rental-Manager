@@ -15,9 +15,18 @@ const parseIds = (v) => [...new Set(String(v || '').split(',').map((s) => s.trim
 const unitDto = (u) => ({ id: u.id, propertyId: u.property_id, unitNumber: u.unit_number, status: u.status });
 
 // ---------------------------------------------------------------- guard
+// Accepts either team secret: INTERNAL_SECRET (calls from the other services) or
+// INTERNAL_JOBS_SECRET (scheduled jobs such as the Step Functions vacancy-check loop).
+// Compared in constant time so the secret cannot be guessed from response timing.
+const crypto = require('crypto');
+function sameSecret(given, expected) {
+  const a = Buffer.from(String(given || '')), b = Buffer.from(String(expected));
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
 function requireInternal(req, res, next) {
-  const expected = process.env.INTERNAL_SECRET || process.env.INTERNAL_JOBS_SECRET;
-  if (!expected || req.headers['x-internal-secret'] !== expected) return res.status(401).json({ message: 'Unauthorized' });
+  const allowed = [process.env.INTERNAL_SECRET, process.env.INTERNAL_JOBS_SECRET].filter(Boolean);
+  const given = req.headers['x-internal-secret'];
+  if (!allowed.length || !allowed.some((s) => sameSecret(given, s))) return res.status(401).json({ message: 'Unauthorized' });
   next();
 }
 router.use(requireInternal);
