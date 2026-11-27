@@ -15,6 +15,8 @@ fi
 DATABASE_URL="$(env_value DATABASE_URL)"
 JWT_SECRET="$(env_value JWT_SECRET)"
 INTERNAL_JOBS_SECRET="$(env_value INTERNAL_JOBS_SECRET)"
+INTERNAL_SECRET="$(env_value INTERNAL_SECRET)"
+ACCESS_SERVICE_URL="$(env_value ACCESS_SERVICE_URL)"
 ALERT_EMAIL="$(env_value ALERT_EMAIL)"
 if [ -z "$DATABASE_URL" ] || [ -z "$JWT_SECRET" ]; then
   echo "services/rent-maintenance/.env needs DATABASE_URL (your Neon connection string) and JWT_SECRET."
@@ -29,10 +31,10 @@ if ! exists aws kms describe-key --key-id "$KMS_ALIAS"; then
 fi
 echo "key $KMS_ALIAS ready"
 
-step "2. Secrets Manager secret $SECRET_ID (DATABASE_URL, JWT_SECRET, INTERNAL_JOBS_SECRET), encrypted with $KMS_ALIAS"
+step "2. Secrets Manager secret $SECRET_ID (DATABASE_URL, JWT_SECRET, INTERNAL_JOBS_SECRET, INTERNAL_SECRET), encrypted with $KMS_ALIAS"
 SECRET_FILE="$OUT_DIR/secret.json"
-DATABASE_URL="$DATABASE_URL" JWT_SECRET="$JWT_SECRET" INTERNAL_JOBS_SECRET="$INTERNAL_JOBS_SECRET" \
-  to_json 'console.log(JSON.stringify({ DATABASE_URL: process.env.DATABASE_URL, JWT_SECRET: process.env.JWT_SECRET, INTERNAL_JOBS_SECRET: process.env.INTERNAL_JOBS_SECRET || "" }))' "$SECRET_FILE"
+DATABASE_URL="$DATABASE_URL" JWT_SECRET="$JWT_SECRET" INTERNAL_JOBS_SECRET="$INTERNAL_JOBS_SECRET" INTERNAL_SECRET="$INTERNAL_SECRET" \
+  to_json 'console.log(JSON.stringify({ DATABASE_URL: process.env.DATABASE_URL, JWT_SECRET: process.env.JWT_SECRET, INTERNAL_JOBS_SECRET: process.env.INTERNAL_JOBS_SECRET || "", INTERNAL_SECRET: process.env.INTERNAL_SECRET || "" }))' "$SECRET_FILE"
 chmod 600 "$SECRET_FILE"
 if exists aws secretsmanager describe-secret --secret-id "$SECRET_ID"; then
   aws secretsmanager put-secret-value --secret-id "$SECRET_ID" --secret-string "file://$SECRET_FILE" >/dev/null
@@ -146,14 +148,15 @@ step "10. Lambda functions (one zip, four handlers, X-Ray active tracing)"
 ENV_FILE="$OUT_DIR/lambda-env.json"
 SECRET="$SECRET_ID" PREFIX="$SSM_PREFIX" REDIS="$REDIS_URL" TOPIC="$ALERTS_TOPIC_ARN" RENT_QUEUE_URL="$RENT_QUEUE_URL" \
 REPORTS_QUEUE_URL="$REPORTS_QUEUE_URL" BUS="$BUS_NAME" PHOTOS="$PHOTOS_BUCKET" REPORTS="$REPORTS_BUCKET" \
-S3_PUBLIC="$S3_PUBLIC_ENDPOINT" ORIGINS="$CORS_ORIGINS" to_json '
+S3_PUBLIC="$S3_PUBLIC_ENDPOINT" ORIGINS="$CORS_ORIGINS" ACCESS_URL="$ACCESS_SERVICE_URL" to_json '
   const e = process.env;
   console.log(JSON.stringify({ Variables: {
     NODE_ENV: "production", APP_SECRET_ID: e.SECRET, SSM_PREFIX: e.PREFIX, REDIS_URL: e.REDIS,
     XRAY_ENABLED: "true", ALERTS_TOPIC_ARN: e.TOPIC,
     RENT_QUEUE_URL: e.RENT_QUEUE_URL, REPORTS_QUEUE_URL: e.REPORTS_QUEUE_URL, EVENT_BUS_NAME: e.BUS,
     PHOTOS_BUCKET: e.PHOTOS, REPORTS_BUCKET: e.REPORTS, S3_PUBLIC_ENDPOINT: e.S3_PUBLIC,
-    CORS_ORIGINS: e.ORIGINS, APP_TIMEZONE: "Africa/Cairo" } }));' "$ENV_FILE"
+    CORS_ORIGINS: e.ORIGINS, APP_TIMEZONE: "Africa/Cairo",
+    ...(e.ACCESS_URL ? { ACCESS_SERVICE_URL: e.ACCESS_URL } : {}) } }));' "$ENV_FILE"
 
 deploy_function() {
   local name=$1 handler=$2 timeout=$3

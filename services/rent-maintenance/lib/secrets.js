@@ -2,7 +2,7 @@ const { SecretsManagerClient, GetSecretValueCommand } = require('@aws-sdk/client
 
 const { withTimeout } = require('./timeout');
 
-const KEYS = ['DATABASE_URL', 'JWT_SECRET', 'INTERNAL_JOBS_SECRET'];
+const KEYS = ['DATABASE_URL', 'JWT_SECRET', 'INTERNAL_JOBS_SECRET', 'INTERNAL_SECRET'];
 const TIMEOUT_MS = 2500;
 let loaded = false;
 let client = null;
