@@ -16,7 +16,8 @@ export default function PropertyDetailPage() {
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
   const [u, setU] = useState(emptyUnit);
-  const [editing, setEditing] = useState(null);   // { id, monthlyRent }
+  const [editing, setEditing] = useState(null);   // unit being edited: { id, unitNumber, floor, rooms, sizeSqm, monthlyRent }
+  const [editProp, setEditProp] = useState(null); // { name, address, type, area } while editing the property
   const [busy, setBusy] = useState(false);
   const [managers, setManagers] = useState([]);
   const [pick, setPick] = useState('');
@@ -66,7 +67,12 @@ export default function PropertyDetailPage() {
           <h2>{p.name}</h2>
           <p>{p.address}{p.area ? ` · ${p.area}` : ''}{p.type ? ` · ${p.type}` : ''}</p>
         </div>
-        {landlord && <button className="danger" onClick={archive}>Archive property</button>}
+        {landlord && (
+          <div className="row">
+            <button className="secondary" onClick={() => setEditProp(editProp ? null : { name: p.name, address: p.address || '', type: p.type || '', area: p.area || '' })}>{editProp ? 'Cancel' : 'Edit property'}</button>
+            <button className="danger" onClick={archive}>Archive property</button>
+          </div>
+        )}
       </div>
 
       <div className="stats">
@@ -76,6 +82,37 @@ export default function PropertyDetailPage() {
       </div>
 
       <ErrorBox error={error} /><OkBox msg={msg} />
+
+      {editProp && (
+        <form className="card" onSubmit={(e) => { e.preventDefault(); run(async () => { await propertyApi.update(id, editProp); setEditProp(null); }, 'Property updated.'); }}>
+          <h3>Edit property</h3>
+          <div className="grid">
+            <label>Name *<input value={editProp.name} onChange={(e) => setEditProp({ ...editProp, name: e.target.value })} /></label>
+            <label>Address *<input value={editProp.address} onChange={(e) => setEditProp({ ...editProp, address: e.target.value })} /></label>
+            <label>Type<input value={editProp.type} onChange={(e) => setEditProp({ ...editProp, type: e.target.value })} /></label>
+            <label>Area<input value={editProp.area} onChange={(e) => setEditProp({ ...editProp, area: e.target.value })} placeholder="Filled from the address if empty" /></label>
+          </div>
+          <p><button disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button></p>
+        </form>
+      )}
+
+      {editing && (
+        <form className="card" onSubmit={(e) => {
+          e.preventDefault();
+          const { id: unitId, ...fields } = editing;
+          run(async () => { await unitApi.update(unitId, clean(fields)); setEditing(null); }, `Unit ${editing.unitNumber} updated.`);
+        }}>
+          <h3>Edit unit {editing.unitNumber}</h3>
+          <div className="grid">
+            <label>Unit number *<input value={editing.unitNumber} onChange={(e) => setEditing({ ...editing, unitNumber: e.target.value })} /></label>
+            <label>Monthly rent *<input type="number" min="0" step="0.01" value={editing.monthlyRent} onChange={(e) => setEditing({ ...editing, monthlyRent: e.target.value })} /></label>
+            <label>Floor<input type="number" value={editing.floor} onChange={(e) => setEditing({ ...editing, floor: e.target.value })} /></label>
+            <label>Rooms<input type="number" min="0" value={editing.rooms} onChange={(e) => setEditing({ ...editing, rooms: e.target.value })} /></label>
+            <label>Size (m²)<input type="number" min="0" step="0.1" value={editing.sizeSqm} onChange={(e) => setEditing({ ...editing, sizeSqm: e.target.value })} /></label>
+          </div>
+          <p className="row"><button disabled={busy}>{busy ? 'Saving…' : 'Save unit'}</button><button type="button" className="secondary" onClick={() => setEditing(null)}>Cancel</button></p>
+        </form>
+      )}
 
       <div className="card">
         <h3>Manager</h3>
@@ -121,16 +158,8 @@ export default function PropertyDetailPage() {
                   <td>{x.rooms ?? '-'}</td>
                   <td>{x.sizeSqm ? `${x.sizeSqm} m²` : '-'}</td>
                   <td>
-                    {editing?.id === x.id ? (
-                      <span className="row">
-                        <input type="number" min="0" step="0.01" value={editing.monthlyRent} style={{ width: 110 }}
-                          onChange={(e) => setEditing({ ...editing, monthlyRent: e.target.value })} />
-                        <button disabled={busy} onClick={() => run(async () => { await unitApi.update(x.id, { monthlyRent: editing.monthlyRent }); setEditing(null); }, 'Rent updated.')}>Save</button>
-                      </span>
-                    ) : (
-                      <span className="row">{x.monthlyRent?.toLocaleString() ?? '-'}
-                        <button className="secondary" onClick={() => setEditing({ id: x.id, monthlyRent: x.monthlyRent ?? '' })}>Edit</button></span>
-                    )}
+                    <span className="row">{x.monthlyRent?.toLocaleString() ?? '-'}
+                      <button className="secondary" onClick={() => { setEditing({ id: x.id, unitNumber: x.unitNumber, monthlyRent: x.monthlyRent ?? '', floor: x.floor ?? '', rooms: x.rooms ?? '', sizeSqm: x.sizeSqm ?? '' }); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Edit</button></span>
                   </td>
                   <td>
                     <span className={`chip ${STATUS_CLASS[x.status]}`}>{x.status}</span>
@@ -166,6 +195,7 @@ function RentBox({ r, onApply, busy }) {
       <b>{s.min.toLocaleString()} – {s.max.toLocaleString()}</b> / month<br />
       <small className="muted">Suggested {s.suggested.toLocaleString()} · {s.comparables} {s.basis} units · {s.confidence} confidence · by {s.comparedBy}</small>
       {label && <div><span className={`chip ${cls}`}>Current rent is {label}</span></div>}
+      {s.vacancy?.note && <small className="muted" style={{ display: 'block', marginTop: 6 }}>⏳ {s.vacancy.note}</small>}
       {s.currentRent !== s.suggested && <p style={{ margin: '8px 0 0' }}><button disabled={busy} onClick={() => onApply(s.suggested)}>Use {s.suggested.toLocaleString()}</button></p>}
     </div>
   );
