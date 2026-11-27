@@ -4,8 +4,10 @@
 #   Secrets Manager  "access/database-url"   <- DATABASE_URL from backend/.env (never printed)
 #   IAM              role "lambda-exec-role" and "sfn-exec-role"
 #   Lambda           "rental-manager-access" (src/accessLambda.handler = accessApp in serverless-http)
-#   API Gateway v2   HTTP API "rental-access": /api/auth, /api/properties, /api/units, /api/managers,
-#                    /api/vacancies  -> the Lambda  (stage $default, auto-deploy)
+#   API Gateway v2   the team's shared HTTP API "rental-manager-api" (created if it doesn't exist yet).
+#                    This script only adds the Access routes -> the Access Lambda:
+#                    /api/auth/*, /api/properties*, /api/units/*, /api/managers*, /api/vacancies
+#                    Tenancy (Salma) and Rent (Mazen) add their routes to the same API with their own scripts.
 #   Step Functions   "access-vacancy-check-loop": calls POST /internal/jobs/vacancy-check on the Lambda,
 #                    waits VACANCY_LOOP_SECONDS (default 86400 = once a day), repeats.
 #                    (A loop because Floci does not fire EventBridge schedules - same approach as Salma's.)
@@ -23,7 +25,7 @@ EP="--endpoint-url $FLOCI"
 REGION="$AWS_DEFAULT_REGION"
 ACCOUNT=000000000000
 FN=rental-manager-access
-API_NAME=rental-access
+API_NAME=rental-manager-api   # ONE gateway for the whole team; each service adds only its own routes
 SM_NAME=access-vacancy-check-loop
 SECRET_NAME=access/database-url
 LOOP_SECONDS="${VACANCY_LOOP_SECONDS:-86400}"
@@ -108,7 +110,9 @@ if [ -z "$API_ID" ] || [ "$API_ID" = "None" ]; then
   API_ID=$(aws $EP apigatewayv2 create-api --name "$API_NAME" --protocol-type HTTP --query ApiId --output text)
   echo "    created api $API_ID"
 else echo "    api $API_ID exists"; fi
-INT_ID=$(aws $EP apigatewayv2 get-integrations --api-id "$API_ID" --query "Items[0].IntegrationId" --output text)
+# Our integration = the one pointing at the Access Lambda (other services have their own on the same API)
+INT_ID=$(aws $EP apigatewayv2 get-integrations --api-id "$API_ID" --output json | node -e '
+let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const i=(JSON.parse(s||"{}").Items||[]).find(x=>String(x.IntegrationUri||"").includes(process.argv[1]));console.log(i?i.IntegrationId:"None")})' "$FN")
 if [ -z "$INT_ID" ] || [ "$INT_ID" = "None" ]; then
   INT_ID=$(aws $EP apigatewayv2 create-integration --api-id "$API_ID" --integration-type AWS_PROXY \
     --integration-uri "$FN_ARN" --payload-format-version 2.0 --query IntegrationId --output text)
