@@ -62,3 +62,11 @@ export const managerApi = {
 export const vacancyApi = { list: () => request('/vacancies') };
 // Feature 1: rent suggestion
 export const rentApi = { suggest: (unitId) => request(`/units/${unitId}/rent-suggestion`) };
+
+// Tenant login accounts (created by the landlord or a manager)
+export const tenantAccountApi = {
+  list: () => request('/accounts/tenants'),
+  create: (body) => request('/accounts/tenants', { method: 'POST', body }),
+  setStatus: (id, status) => request(`/accounts/tenants/${id}`, { method: 'PATCH', body: { status } }),
+};
+export const isTenant = () => localStorage.getItem('role') === 'tenant';

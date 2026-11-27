@@ -6,7 +6,7 @@
 #   Lambda           "rental-manager-access" (src/accessLambda.handler = accessApp in serverless-http)
 #   API Gateway v2   the team's shared HTTP API "rental-manager-api" (created if it doesn't exist yet).
 #                    This script only adds the Access routes -> the Access Lambda:
-#                    /api/auth/*, /api/properties*, /api/units/*, /api/managers*, /api/vacancies
+#                    /api/auth/*, /api/properties*, /api/units/*, /api/managers*, /api/vacancies, /api/accounts/*
 #                    Tenancy (Salma) and Rent (Mazen) add their routes to the same API with their own scripts.
 #   Step Functions   "access-vacancy-check-loop": calls POST /internal/jobs/vacancy-check on the Lambda,
 #                    waits VACANCY_LOOP_SECONDS (default 86400 = once a day), repeats.
@@ -121,7 +121,7 @@ if [ -z "$INT_ID" ] || [ "$INT_ID" = "None" ]; then
 fi
 EXISTING=$(aws $EP apigatewayv2 get-routes --api-id "$API_ID" --query "Items[].RouteKey" --output text)
 for path in "/api/auth/{proxy+}" "/api/properties" "/api/properties/{proxy+}" "/api/units/{proxy+}" \
-            "/api/managers" "/api/managers/{proxy+}" "/api/vacancies"; do
+            "/api/managers" "/api/managers/{proxy+}" "/api/vacancies" "/api/accounts/{proxy+}"; do
   if ! echo "$EXISTING" | tr '\t' '\n' | grep -qxF "ANY $path"; then
     aws $EP apigatewayv2 create-route --api-id "$API_ID" --route-key "ANY $path" --target "integrations/$INT_ID" >/dev/null
   fi
@@ -132,7 +132,7 @@ fi
 aws $EP lambda add-permission --function-name "$FN" --statement-id apigw-invoke --action lambda:InvokeFunction \
   --principal apigateway.amazonaws.com >/dev/null 2>&1 || true
 API_URL="http://$API_ID.execute-api.localhost.floci.io:4566"
-echo "    routes: /api/auth/*, /api/properties*, /api/units/*, /api/managers*, /api/vacancies"
+echo "    routes: /api/auth/*, /api/properties*, /api/units/*, /api/managers*, /api/vacancies, /api/accounts/*"
 echo "$API_ID" > "$ROOT/infra/floci/.access-api-url"
 
 echo "==> Step Functions $SM_NAME (every $LOOP_SECONDS s)"
