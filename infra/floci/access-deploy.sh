@@ -40,6 +40,8 @@ for k in DATABASE_URL JWT_SECRET INTERNAL_JOBS_SECRET; do
 done
 JOBS_SECRET="$(envval INTERNAL_JOBS_SECRET)"
 WORK="$(mktemp -d)"
+# On Windows, give Node/aws.exe the real Windows path (C:/Users/.../Temp/...), not /tmp/...
+if command -v cygpath >/dev/null 2>&1; then WORK="$(cygpath -m "$WORK")"; fi
 trap 'rm -rf "$WORK"' EXIT
 
 echo "==> Secrets Manager: $SECRET_NAME (value not shown)"

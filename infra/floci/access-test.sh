@@ -19,10 +19,10 @@ curl -s -H "$HOST" -w '\n    HTTP %{http_code}\n' -X POST "$API_URL/api/auth/log
   -H 'content-type: application/json' -d '{"email":"nobody@example.com","password":"wrong-pass"}' | sed 's/^/    /'
 
 echo "==> 2. Protected route without a token (expect 401)"
-curl -s -H "$HOST" -o /dev/null -w '    HTTP %{http_code}\n' "$API_URL/api/properties"
+curl -s -H "$HOST" -w '\n    HTTP %{http_code}\n' "$API_URL/api/properties" | tail -1
 
 echo "==> 3. Run the vacancy check once on the Lambda"
-WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
+WORK="$(mktemp -d)"; if command -v cygpath >/dev/null 2>&1; then WORK="$(cygpath -m "$WORK")"; fi; trap 'rm -rf "$WORK"' EXIT
 node -e 'console.log(JSON.stringify({ version: "2.0", routeKey: "POST /internal/jobs/vacancy-check", rawPath: "/internal/jobs/vacancy-check",
   rawQueryString: "", headers: { "x-internal-secret": process.argv[1] }, requestContext: { http: { method: "POST", path: "/internal/jobs/vacancy-check", sourceIp: "127.0.0.1" } }, isBase64Encoded: false }))' \
   "$JOBS_SECRET" > "$WORK/event.json"

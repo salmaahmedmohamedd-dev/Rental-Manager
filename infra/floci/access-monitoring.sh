@@ -45,11 +45,12 @@ echo "==> WAF web ACL access-web-acl"
 RULES="file://$(winpath "$(pwd)/infra/waf/access-web-acl-rules.json")"
 if aws $EP wafv2 list-web-acls --scope REGIONAL --query "WebACLs[?Name=='access-web-acl'].Id" --output text 2>/dev/null | grep -q .; then
   echo "    already exists"
-elif aws $EP wafv2 create-web-acl --name access-web-acl --scope REGIONAL --default-action Allow={} --rules "$RULES" \
-     --visibility-config SampledRequestsEnabled=true,CloudWatchMetricsEnabled=true,MetricName=accessWebAcl >/dev/null 2>&1; then
+elif ERR=$(aws $EP wafv2 create-web-acl --name access-web-acl --scope REGIONAL --default-action '{"Allow":{}}' --rules "$RULES" --cli-binary-format raw-in-base64-out \
+     --visibility-config SampledRequestsEnabled=true,CloudWatchMetricsEnabled=true,MetricName=accessWebAcl 2>&1 >/dev/null); then
   echo "    created (5 rules)"
 else
-  echo "    Floci could not create it - the rules are still defined in infra/waf/access-web-acl-rules.json (config only)"
+  echo "    Floci could not create it: $(echo "$ERR" | tr -d '\r' | grep -v '^$' | tail -1)"
+  echo "    The rules are still defined in infra/waf/access-web-acl-rules.json (config only)"
 fi
 cat <<'MSG'
     Note: on real AWS a WAF web ACL attaches to a REST API stage, CloudFront or an ALB - not to an
