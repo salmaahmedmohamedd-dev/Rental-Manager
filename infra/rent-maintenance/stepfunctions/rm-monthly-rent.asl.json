@@ -1,0 +1,50 @@
+{
+  "Comment": "Monthly rent run: create rent charges 50 leases at a time until none are left, mark overdue charges, then send a summary to SNS.",
+  "StartAt": "Start",
+  "States": {
+    "Start": {
+      "Type": "Pass",
+      "Result": { "total": 0, "remaining": 1 },
+      "ResultPath": "$.batch",
+      "Next": "GenerateBatch"
+    },
+    "GenerateBatch": {
+      "Type": "Task",
+      "Resource": "${StepTasksFunctionArn}",
+      "Parameters": { "action": "GenerateRentBatch", "total.$": "$.batch.total" },
+      "ResultPath": "$.batch",
+      "Retry": [{ "ErrorEquals": ["States.ALL"], "IntervalSeconds": 5, "MaxAttempts": 2, "BackoffRate": 2 }],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "ReportFailure" }],
+      "Next": "MoreLeft"
+    },
+    "MoreLeft": {
+      "Type": "Choice",
+      "Choices": [{ "Variable": "$.batch.remaining", "NumericGreaterThan": 0, "Next": "GenerateBatch" }],
+      "Default": "MarkOverdue"
+    },
+    "MarkOverdue": {
+      "Type": "Task",
+      "Resource": "${StepTasksFunctionArn}",
+      "Parameters": { "action": "MarkOverdue" },
+      "ResultPath": "$.overdue",
+      "Retry": [{ "ErrorEquals": ["States.ALL"], "IntervalSeconds": 5, "MaxAttempts": 2, "BackoffRate": 2 }],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "ReportFailure" }],
+      "Next": "PublishSummary"
+    },
+    "PublishSummary": {
+      "Type": "Task",
+      "Resource": "${StepTasksFunctionArn}",
+      "Parameters": { "action": "PublishSummary", "batch.$": "$.batch", "overdue.$": "$.overdue" },
+      "Retry": [{ "ErrorEquals": ["States.ALL"], "IntervalSeconds": 5, "MaxAttempts": 2, "BackoffRate": 2 }],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "ReportFailure" }],
+      "End": true
+    },
+    "ReportFailure": {
+      "Type": "Task",
+      "Resource": "${StepTasksFunctionArn}",
+      "Parameters": { "action": "ReportFailure", "error.$": "$.error" },
+      "Next": "Failed"
+    },
+    "Failed": { "Type": "Fail", "Error": "MonthlyRentFailed", "Cause": "A step failed; an alert was sent to rm-alerts." }
+  }
+}

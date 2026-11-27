@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+.pgdata
+.uploads
+node_modules
+tests
+lambda.zip
+scripts
+coverage

@@ -7,6 +7,7 @@ import AuthPage, { UserBox } from './access-property/AuthPage.jsx';
 import WelcomePage from './access-property/WelcomePage.jsx';
 import { accessPropertyRoutes, AccessPropertyNav, TenantNav } from './access-property';
 import { authApi, clearSession, currentUser } from './access-property/api.js';
+import { rentMaintenanceRoutes, RentMaintenanceNav } from './rent-maintenance/index.jsx';
 
 function ThemeToggle() {
   const [theme, setTheme] = useState(document.documentElement.getAttribute('data-theme') || 'light');
@@ -59,7 +60,7 @@ export default function App() {
     <div className="shell">
       <aside className="sidebar">
         <div className="logo"><LogoMark /><span>Rental<br />Manager</span></div>
-        {tenant ? <TenantNav /> : <><AccessPropertyNav /><TenancyLeaseNav /></>}
+        {tenant ? <><TenantNav /><RentMaintenanceNav role="tenant" /></> : <><AccessPropertyNav /><TenancyLeaseNav /><RentMaintenanceNav role={user.role} /></>}
         <div className="sidefoot"><UserBox user={user} onLogout={logout} /><ThemeToggle /></div>
       </aside>
       <main className="main">
@@ -68,6 +69,7 @@ export default function App() {
           <Route path="/" element={<Navigate to={tenant ? '/notifications' : '/properties'} replace />} />
           {!tenant && accessPropertyRoutes}
           {tenancyLeaseRoutes}
+          {rentMaintenanceRoutes}
           {tenant && <Route path="*" element={<Navigate to="/notifications" replace />} />}
         </Routes>
       </main>
