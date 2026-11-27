@@ -7,3 +7,28 @@
 .userbox small{opacity:.85;font-size:12px;word-break:break-all}
 .userbox button{margin-top:8px;justify-content:center}
 .backbtn{margin-bottom:16px;padding:7px 14px;font-size:12.5px}
+
+/* Welcome page ("Continue as…") */
+.welcome{position:relative;min-height:100vh;display:flex;justify-content:center;align-items:center;padding:56px 20px 160px;box-sizing:border-box;overflow:hidden}
+.welcome-skyline{position:absolute;left:0;right:0;bottom:0;width:100%;height:220px}
+.welcome-skyline path{stroke:#3b2a22;stroke-width:4}
+.welcome-card{position:relative;width:100%;max-width:460px;background:var(--card);border:3px solid var(--line);border-radius:28px;padding:36px 32px 30px;box-shadow:9px 9px 0 var(--shadow);box-sizing:border-box;display:flex;flex-direction:column;gap:22px}
+.welcome-head{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
+.welcome-head h1{margin:0;font-size:34px;line-height:1;font-weight:900;text-transform:uppercase}
+.welcome-head p{margin:0;font-size:15px;font-weight:600;color:var(--muted)}
+.welcome-doors{display:flex;flex-direction:column;gap:12px}
+.door{display:flex;align-items:center;gap:14px;width:100%;text-align:left;text-transform:none;letter-spacing:0;font-size:15px;padding:14px 16px;border-radius:16px;box-shadow:4px 4px 0 #3b2a22}
+.door-landlord{background:#bf5530;color:#fbeed3}
+.door-manager,.door-tenant{background:var(--card);color:var(--ink)}
+.door-icon{flex:none;width:40px;height:40px;border-radius:12px;border:2px solid #3b2a22;display:grid;place-items:center}
+.door-landlord .door-icon{background:#fbeed3}.door-manager .door-icon{background:#e8a23c}.door-tenant .door-icon{background:#4a78a5}
+.door-text{flex:1;display:flex;flex-direction:column;gap:2px}
+.door-text b{font-weight:900;text-transform:uppercase;font-size:15px}
+.door-text small{font-size:13px;font-weight:600;opacity:.9}
+.door-manager .door-text small,.door-tenant .door-text small{color:var(--muted);opacity:1}
+.door-tag{font-size:12px;font-weight:900;text-transform:uppercase;border:2px solid #3b2a22;border-radius:10px;padding:6px 10px}
+.door-manager .door-tag{background:#e8a23c;color:#3b2a22}.door-tenant .door-tag{background:#4a78a5;color:#fbeed3}
+.welcome-foot{margin:0;text-align:center;font-size:13.5px;font-weight:700;color:var(--muted)}
+.linkbtn{background:none;border:0;box-shadow:none;padding:0;color:var(--terra);font-weight:900;text-transform:none;letter-spacing:0;font-size:inherit;text-decoration:underline;display:inline}
+.linkbtn:hover{transform:none;box-shadow:none}
+.auth-back{align-self:flex-start}

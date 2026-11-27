@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { tenancyLeaseRoutes, TenancyLeaseNav } from './tenancy-lease';
 import AuthPage, { UserBox } from './access-property/AuthPage.jsx';
+import WelcomePage from './access-property/WelcomePage.jsx';
 import { accessPropertyRoutes, AccessPropertyNav, TenantNav } from './access-property';
 import { authApi, clearSession, currentUser } from './access-property/api.js';
 
@@ -41,12 +42,16 @@ const LogoMark = () => (
 export default function App() {
   // Miriam - Access & Property: show the login page until the user has a valid token.
   const [user, setUser] = useState(currentUser);
+  const [screen, setScreen] = useState('welcome');   // before login: 'welcome' | 'login' | 'register'
   useEffect(() => {
     if (!user) return;
     authApi.me().then((d) => setUser(d.user)).catch(() => { clearSession(); setUser(null); });
   }, []);
-  if (!user) return <AuthPage onLoggedIn={setUser} />;
-  const logout = () => { clearSession(); setUser(null); };
+  if (!user) {
+    if (screen === 'welcome') return <WelcomePage onRegister={() => setScreen('register')} onLogin={() => setScreen('login')} />;
+    return <AuthPage key={screen} initialMode={screen} onLoggedIn={setUser} onBack={() => setScreen('welcome')} />;
+  }
+  const logout = () => { clearSession(); setUser(null); setScreen('welcome'); };
   // Tenants only see their notifications; landlords and managers see the full app.
   const tenant = user.role === 'tenant';
 

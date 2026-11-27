@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { authApi, saveSession } from './api.js';
 import './auth.css';
 
-export default function AuthPage({ onLoggedIn }) {
-  const [mode, setMode] = useState('login');
+export default function AuthPage({ onLoggedIn, initialMode = 'login', onBack }) {
+  const [mode, setMode] = useState(initialMode);
   const [f, setF] = useState({ name: '', email: '', password: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -33,6 +33,7 @@ export default function AuthPage({ onLoggedIn }) {
   return (
     <div className="auth-wrap">
       <form className="card auth-card" onSubmit={submit}>
+        {onBack && <button type="button" className="linkbtn auth-back" onClick={onBack}>← Back</button>}
         <h2>Rental Manager</h2>
         <p className="muted auth-sub">{mode === 'login' ? 'Sign in to your account' : 'Create a landlord account'}</p>
 
