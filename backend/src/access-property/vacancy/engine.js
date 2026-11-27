@@ -11,7 +11,8 @@
 //   2. find Vacant units whose vacancy period is older than N days (archived properties ignored)
 //   3. record an alert per unit per vacancy period (insert ... on conflict do nothing), so a unit is
 //      alerted once per period even if the job runs twice or two runs overlap
-//   4. publish one "UnitVacant" event per new alert to EventBridge -> SQS -> SNS / email
+//   4. publish one "UnitVacant" event per new alert to EventBridge -> SQS (+ SNS)
+//   5. send a readable notification to the landlord + managers (SNS topic -> in-app + email workers)
 //   If publishing fails the transaction rolls back, so tomorrow's run tries the same units again.
 const db = require('../../db/pool');
 const settings = require('../lib/settings');
@@ -53,7 +54,17 @@ async function runVacancyCheck() {
       });
     }
     const pub = await events.publish('UnitVacant', details);
-    return { thresholdDays: days, longVacant: found.rowCount, newAlerts: fresh.length, published: pub.sent, eventBusConfigured: !pub.skipped };
+    // Tell the people: in-app notification + email via the team's SNS topic -> Tenancy workers.
+    // The dedupe key makes a retried run harmless: the same vacancy period is never notified twice.
+    let notified = 0;
+    for (const d of details) {
+      const r = await events.notifyUsers({
+        type: 'general', propertyId: d.propertyId, message: d.message,
+        dedupeKey: `vacant:${d.unitId}:${new Date(d.vacantSince).toISOString()}`,
+      });
+      if (r.sent) notified += 1;
+    }
+    return { thresholdDays: days, longVacant: found.rowCount, newAlerts: fresh.length, published: pub.sent, notified, eventBusConfigured: !pub.skipped };
   });
 }
 

@@ -10,15 +10,29 @@
 //        "nearby"   = location only
 //        "market"   = all units (low confidence)
 //   4. Price is compared per m2 when sizes are known (fairer between a 70 and a 120 m2 flat),
-//      otherwise on the monthly rent itself. Occupied units count double: someone actually pays that.
-//   5. Range = 25th..75th percentile (ignores outliers), suggested = median, rounded to 50.
-//   6. The result says whether the current rent is below, within or above the range.
+//      otherwise on the monthly rent itself.
+//   5. Vacancy history decides how much each comparable counts:
+//        Occupied                         x2    someone actually pays that rent
+//        Vacant, recently                 x1    an asking price
+//        Vacant longer than the threshold x0.5  nobody takes it at that price: probably too high
+//   6. Range = 25th..75th percentile (ignores outliers), suggested = median, rounded to 50.
+//      If THIS unit has been vacant longer than the threshold, the suggestion moves down to the
+//      35th percentile (still inside the range) to help it rent, and the answer says why.
+//   7. The result says whether the current rent is below, within or above the range.
 // The answer is cached in Redis for an hour (key includes the unit's updated_at, so editing the
 // unit invalidates it) and every new suggestion is saved in access.rent_suggestions.
 const db = require('../../db/pool');
 const cache = require('../lib/cache');
+const { thresholdDays: getThreshold } = require('../vacancy/engine');
 
 const MIN_COMPARABLES = 3;
+const DAY_MS = 86400000;
+const daysVacant = (u, now) => (u.status === 'Vacant' && u.vacant_since ? Math.floor((now - new Date(u.vacant_since)) / DAY_MS) : 0);
+function weight(c, thresholdDays, now) {
+  if (c.status === 'Occupied') return 2;
+  if (c.status === 'Vacant' && daysVacant(c, now) > thresholdDays) return 0.5;
+  return 1;
+}
 const RADIUS_KM = 3;
 const CACHE_SECONDS = 3600;
 
@@ -52,7 +66,7 @@ function similarSize(target, c) {
 }
 
 /** Pure calculation, exported for tests. */
-function suggest(target, all) {
+function suggest(target, all, { thresholdDays = 30, now = Date.now() } = {}) {
   const others = all.filter((c) => c.id !== target.id && c.monthly_rent > 0);
   const tiers = [
     ['similar', 'high', others.filter((c) => sameLocation(target, c) && similarSize(target, c))],
@@ -65,12 +79,15 @@ function suggest(target, all) {
   const perSqm = Boolean(target.size_sqm) && comps.filter((c) => c.size_sqm).length >= MIN_COMPARABLES;
   const values = comps
     .filter((c) => !perSqm || c.size_sqm)
-    .map((c) => ({ v: perSqm ? c.monthly_rent / c.size_sqm : c.monthly_rent, w: c.status === 'Occupied' ? 2 : 1 }))
+    .map((c) => ({ v: perSqm ? c.monthly_rent / c.size_sqm : c.monthly_rent, w: weight(c, thresholdDays, now) }))
     .sort((a, b) => a.v - b.v);
   const scale = perSqm ? target.size_sqm : 1;
   const min = round50(percentile(values, 0.25) * scale);
   const max = Math.max(min, round50(percentile(values, 0.75) * scale));
-  const suggested = Math.min(max, Math.max(min, round50(percentile(values, 0.5) * scale)));
+  const ownDays = daysVacant(target, now);
+  const longVacant = ownDays > thresholdDays;
+  const suggested = Math.min(max, Math.max(min, round50(percentile(values, longVacant ? 0.35 : 0.5) * scale)));
+  const longVacantComparables = comps.filter((c) => weight(c, thresholdDays, now) === 0.5).length;
 
   const current = target.monthly_rent;
   let position = null;
@@ -79,27 +96,35 @@ function suggest(target, all) {
     min, max, suggested, currentRent: current ?? null, position,
     differencePercent: current > 0 ? Math.round(((suggested - current) / current) * 100) : null,
     basis, confidence, comparedBy: perSqm ? 'price per m²' : 'monthly rent',
+    vacancy: {
+      thresholdDays, unitDaysVacant: ownDays, longVacantComparables,
+      note: longVacant
+        ? `This unit has been vacant for ${ownDays} days, so the suggestion is set lower in the range to help it rent.`
+        : longVacantComparables ? `${longVacantComparables} comparable unit(s) have been vacant a long time, so their asking rent counts less.` : null,
+    },
     comparables: comps.length, comparableIds: comps.map((c) => c.id),
   };
 }
 
 async function recommendForUnit(unitId) {
   const t = await db.query(
-    `select u.id, u.rooms, u.size_sqm, u.monthly_rent, u.updated_at, p.area, p.latitude, p.longitude
+    `select u.id, u.rooms, u.size_sqm, u.monthly_rent, u.status, u.vacant_since, u.updated_at, p.area, p.latitude, p.longitude
        from access.units u join access.properties p on p.id = u.property_id where u.id = $1`, [unitId]);
   const target = t.rows[0];
   if (!target) return null;
 
-  const key = `rent:${unitId}:${new Date(target.updated_at).getTime()}`;
+  const thresholdDays = await getThreshold();
+  // Days vacant are part of the key, so the cached answer changes once the unit becomes long-vacant.
+  const key = `rent:${unitId}:${new Date(target.updated_at).getTime()}:${daysVacant(target, Date.now()) > thresholdDays ? 'long' : 'ok'}`;
   const cached = await cache.getJson(key);
   if (cached) return { ...cached, cached: true };
 
   const all = await db.query(
-    `select u.id, u.rooms, u.size_sqm, u.monthly_rent, u.status, p.area, p.latitude, p.longitude
+    `select u.id, u.rooms, u.size_sqm, u.monthly_rent, u.status, u.vacant_since, p.area, p.latitude, p.longitude
        from access.units u join access.properties p on p.id = u.property_id and not p.archived
       where u.monthly_rent is not null and u.id <> $1
       limit 5000`, [unitId]);
-  const result = suggest(target, all.rows);
+  const result = suggest(target, all.rows, { thresholdDays });
   if (!result) return { unitId, suggestion: null, reason: `Not enough units with a known rent yet (need ${MIN_COMPARABLES})` };
 
   await db.query(
