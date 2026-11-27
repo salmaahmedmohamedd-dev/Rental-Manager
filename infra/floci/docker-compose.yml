@@ -5,6 +5,7 @@ services:
       - "4566:4566"
     environment:
       - FLOCI_STORAGE_MODE=persistent
+      - FLOCI_SERVICES_LAMBDA_WARM_POOL_MAX_PER_FUNCTION=20
       # Floci Dash: AWS-Console-style website at http://localhost:4566/_floci/ui (same as the labs)
       - FLOCI_SERVICES_UI_IMAGE=ghcr.io/ofsazib/floci-dash:latest
       - FLOCI_SERVICES_UI_CONTAINER_NAME=floci-dash
