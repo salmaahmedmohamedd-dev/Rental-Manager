@@ -6,9 +6,25 @@ step() { printf '\n== %s\n' "$*"; }
 exists() { "$@" >/dev/null 2>&1; }
 to_json() { node -e "$1" > "$2"; }
 
-step "0. Checking Floci and settings"
-if [ "$(aws sts get-caller-identity --query Account --output text 2>/dev/null)" != "$ACCOUNT" ]; then
-  echo "Floci is not answering on http://localhost:4566 with the floci profile."
+step "0. Checking tools, Floci and settings"
+for tool in aws node npm; do
+  if ! command -v "$tool" >/dev/null 2>&1; then
+    echo "$tool is not installed. Install it, then run this again."
+    exit 1
+  fi
+done
+if [ ! -d "$SERVICE_DIR/node_modules" ]; then
+  echo "Installing packages in services/rent-maintenance..."
+  (cd "$SERVICE_DIR" && npm ci --no-audit --no-fund)
+fi
+floci_up() { [ "$(aws sts get-caller-identity --query Account --output text 2>/dev/null)" = "$ACCOUNT" ]; }
+if ! floci_up && command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+  echo "Starting Floci..."
+  docker compose -f "$REPO_DIR/infra/floci/docker-compose.yml" up -d
+  for _ in $(seq 1 30); do floci_up && break; sleep 2; done
+fi
+if ! floci_up; then
+  echo "Floci is not answering on http://localhost:4566."
   echo "Start it: docker compose -f infra/floci/docker-compose.yml up -d   (and check: aws sts get-caller-identity)"
   exit 1
 fi
@@ -19,10 +35,18 @@ INTERNAL_SECRET="$(env_value INTERNAL_SECRET)"
 ACCESS_SERVICE_URL="$(env_value ACCESS_SERVICE_URL)"
 ALERT_EMAIL="$(env_value ALERT_EMAIL)"
 if [ -z "$DATABASE_URL" ] || [ -z "$JWT_SECRET" ]; then
-  echo "services/rent-maintenance/.env needs DATABASE_URL (your Neon connection string) and JWT_SECRET."
+  echo "DATABASE_URL and JWT_SECRET are missing."
+  echo "Put them in services/rent-maintenance/.env (copy .env.example), or export them before running this script."
   exit 1
 fi
 echo "Floci OK (account $ACCOUNT, region $REGION). DATABASE_URL and JWT_SECRET found (not shown)."
+case "$ACCESS_SERVICE_URL" in
+  *localhost:[0-9]*|*127.0.0.1*)
+    if [ "${ACCESS_SERVICE_URL#*floci.io}" = "$ACCESS_SERVICE_URL" ]; then
+      echo "Note: ACCESS_SERVICE_URL points to this computer; a Lambda inside Floci cannot reach it, so it is left out and access is read from the database."
+      ACCESS_SERVICE_URL=""
+    fi ;;
+esac
 
 step "1. KMS key $KMS_ALIAS"
 if ! exists aws kms describe-key --key-id "$KMS_ALIAS"; then

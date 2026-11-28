@@ -1,5 +1,12 @@
 #!/usr/bin/env bash
 export AWS_PROFILE="${AWS_PROFILE:-floci}"
+if ! aws configure list-profiles 2>/dev/null | grep -qx "$AWS_PROFILE"; then
+  unset AWS_PROFILE
+  export AWS_ACCESS_KEY_ID="${AWS_ACCESS_KEY_ID:-test}"
+  export AWS_SECRET_ACCESS_KEY="${AWS_SECRET_ACCESS_KEY:-test}"
+  export AWS_DEFAULT_REGION="${AWS_DEFAULT_REGION:-us-east-1}"
+  export AWS_ENDPOINT_URL="${AWS_ENDPOINT_URL:-http://localhost:4566}"
+fi
 export AWS_PAGER=""
 export MSYS_NO_PATHCONV=1
 
@@ -45,7 +52,7 @@ OUT_DIR="$INFRA_DIR/out"
 ZIP_FILE="$SERVICE_DIR/lambda.zip"
 mkdir -p "$OUT_DIR"
 
-env_value() { { grep -E "^$1=" "$SERVICE_DIR/.env" 2>/dev/null || true; } | head -1 | cut -d= -f2- | tr -d '\r' | sed -e 's/^"//' -e 's/"$//'; }
+env_value() { if [ -n "${!1:-}" ]; then printf '%s' "${!1}"; return; fi; { grep -E "^$1=" "$SERVICE_DIR/.env" 2>/dev/null || true; } | head -1 | cut -d= -f2- | tr -d '\r' | sed -e 's/^"//' -e 's/"$//'; }
 
 queue_url() { aws sqs get-queue-url --queue-name "$1" --query QueueUrl --output text; }
 queue_arn() { echo "arn:aws:sqs:$REGION:$ACCOUNT:$1"; }
