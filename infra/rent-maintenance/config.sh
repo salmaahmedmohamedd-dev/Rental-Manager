@@ -42,7 +42,7 @@ SFN_ROLE=rm-sfn-role
 WAF_NAME=rm-waf
 REDIS_URL_FOR_LAMBDA="redis://floci:6379"
 
-CORS_ORIGINS="${CORS_ORIGINS:-http://localhost:5173,http://localhost:4566}"
+CORS_ORIGINS="${CORS_ORIGINS:-http://localhost:5173,http://localhost:5174,http://localhost:4566}"
 S3_PUBLIC_ENDPOINT=http://localhost:4566
 
 INFRA_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && (pwd -W 2>/dev/null || pwd))"
